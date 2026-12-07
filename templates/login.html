@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login — Bookshelf</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='login.css', v='3') }}">
+    {% include 'site-effects.html' %}
+</head>
+
+<body>
+
+    <div class="login-wrap">
+        <div class="login-container">
+
+            <div class="login-visual" id="loginVisual">
+                <div class="login-visual-glow"></div>
+
+                <p class="login-visual-quote">"Everything, exactly where it belongs."</p>
+
+                <canvas id="trail-canvas" class="login-trail"></canvas>
+            </div>
+
+            <div class="login-formside">
+                <div class="login-form-inner login-form-inner--google">
+
+                    <img src="{{ url_for('static', filename='images/logo.svg') }}" alt="Bookshelf Logo"
+                        class="login-logo">
+
+                    <h1>Welcome back</h1>
+                    <p class="login-subtext">Enter your CRN and password to pick up right where you left off.</p>
+
+                    {% with messages = get_flashed_messages(with_categories=true) %}
+                        {% for category, message in messages %}
+                            <div class="login-alert login-alert--{{ category }}" role="alert">{{ message }}</div>
+                        {% endfor %}
+                    {% endwith %}
+
+                    <form method="POST" action="{{ url_for('login') }}" class="login-custom-form">
+                        {% if config['LDAP_AUTH'] %}
+                            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                        {% endif %}
+                        <div class="login-input-group">
+                            <input type="text" name="username" class="login-input" placeholder="CRN" aria-label="CRN" required autocomplete="username">
+                        </div>
+                        
+                        <div class="login-input-group">
+                            <input type="password" name="password" class="login-input" placeholder="Password" aria-label="Password" required autocomplete="current-password">
+                        </div>
+
+                        <button type="submit" class="login-submit-hero">
+                            <span class="login-google-label">Sign In</span>
+                            <span class="login-google-arrow">→</span>
+                        </button>
+                    </form>
+
+                    <p class="login-terms">
+                        By continuing, you agree to Bookshelf's
+                        <a href="#">Terms</a> and <a href="#">Privacy Policy</a>.
+                    </p>
+
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='login.js') }}"></script>
+
+</body>
+
+</html>

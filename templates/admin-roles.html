@@ -1,0 +1,54 @@
+{% extends 'admin-layout.html' %}
+{% set active_page = 'roles' %}
+{% set page_title = 'Role assignments' %}
+{% set page_description = 'Grant staff access to the notification, student management, and appearance workspaces.' %}
+
+{% block page_content %}
+{% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
+<div class="roles-layout">
+    <section class="surface" aria-labelledby="assignments-heading">
+        <div class="surface-heading"><h2 id="assignments-heading">People & permissions</h2></div>
+        <form method="get" class="table-toolbar" role="search">
+            <label class="search-input"><span class="sr-only">Search people</span>{{ icon('search', 17) }}<input type="search" name="q" value="{{ request.args.get('q', '') }}" maxlength="200" placeholder="Name, email, URN or CRN"></label>
+            <button class="secondary" type="submit">Search</button>
+            {% if request.args.get('q') %}<a class="quiet" href="{{ url_for('admin_roles') }}">Clear</a>{% endif %}
+        </form>
+        <ul class="role-people">
+        {% for person in users %}
+            <li class="role-person">
+                <div><h3>{{ person.preferred_name or person.google_name or person.email }}</h3><small class="cell-note">{{ person.email }}</small>
+                    <small class="cell-note">CRN {{ person.crn or '—' }}{% if person.is_banned %} · Banned{% endif %}</small></div>
+                {% if person.email|trim|lower in admin_emails %}
+                <span class="state state-verified">Administrator</span>
+                {% else %}
+                <form method="post" action="{{ url_for('admin_assign_role', user_id=person.id) }}" class="role-assignment-form">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="q" value="{{ request.args.get('q', '') }}">
+                    <input type="hidden" name="roles_present" value="1">
+                    {% set granted_roles = profile_roles(person) %}
+                    <fieldset class="role-choice-group"{% if person.is_banned %} aria-describedby="role-help-{{ person.id }}"{% endif %}>
+                        <legend class="sr-only">Staff roles for {{ person.email }}</legend>
+                        {% for value in ('notification_head', 'user_manager', 'ui_editor') %}
+                        <label><input type="checkbox" name="roles" value="{{ value }}"{% if value in granted_roles %} checked{% endif %}{% if person.is_banned %} disabled{% endif %}>{{ role_labels[value] }}</label>
+                        {% endfor %}
+                    </fieldset>
+                    <button type="submit" class="secondary">{{ 'Remove staff roles' if person.is_banned else 'Save roles' }}</button>
+                    {% if person.is_banned %}<p class="muted" id="role-help-{{ person.id }}">You can remove existing roles from this banned account.</p>{% endif %}
+                </form>
+                {% endif %}
+            </li>
+        {% else %}<li class="empty-state">No matching people found.</li>{% endfor %}
+        </ul>
+        {% if users|length == 100 %}<p class="list-footnote">Showing the first 100 matches. Refine your search to find a specific person.</p>{% endif %}
+    </section>
+    <aside class="upload-note">
+        <h2>Staff permissions</h2>
+        <p>Assign any combination of roles. Clear all roles to give the account student access only.</p>
+        <dl class="role-guide">
+            <dt>Notification head</dt><dd>Publish announcements and send student notifications.</dd>
+            <dt>User manager</dt><dd>Manage student accounts and review student uploads.</dd>
+            <dt>UI editor</dt><dd>Manage website snowfall, PDF previews, and departments.</dd>
+        </dl>
+    </aside>
+</div>
+{% endblock %}

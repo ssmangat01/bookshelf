@@ -1,0 +1,144 @@
+{% from 'pyq-preview-button.html' import preview_button %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Previous Papers - BOOKSHELF</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='pyqs.css', v='4') }}">
+    {% include 'mobile-select-assets.html' %}
+    {% if pyq_preview_enabled %}{% include 'pyq-preview-assets.html' %}{% endif %}
+    {% include 'site-effects.html' %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='liquid-glass.css') }}">
+    <script defer src="{{ url_for('static', filename='liquid-glass.js') }}"></script>
+</head>
+<body class="pyqs-page">
+    {% set pyq_context = {} %}
+    {% for key in ['branch', 'semester'] %}
+        {% set value = request.args.get(key, '')|trim|lower %}
+        {% if value and (key != 'semester' or pyq_context.get('branch') != 'as') %}{% set _ = pyq_context.update({key: value}) %}{% endif %}
+    {% endfor %}
+
+    <div class="page-wrapper">
+        <nav class="top-nav">
+            <div class="brand">
+                <img src="{{ url_for('static', filename='images/logo.svg') }}" alt="Bookshelf Logo" class="nav-logo">
+            </div>
+            
+            <a href="{{ url_for('admin_dashboard' if admin else 'dashboard') }}" class="back-btn liquid-glass">
+                <span>←</span> Return to Dashboard
+            </a>
+        </nav>
+        <header class="header-section">
+            <div class="page-title">
+                <h1>{{ 'Manage PYQs' if admin else 'Previous Papers' }}</h1>
+                <p>Shared papers for all students. Search by subject and exam year.</p>
+            </div>
+
+            <form method="get" class="minimal-search-box">
+                {% for name, value in pyq_context.items() %}{% if value %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endif %}{% endfor %}
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                </svg>
+                <input name="q" value="{{ search }}" aria-label="Subject code or name" class="minimal-search-input" placeholder="Subject code or name" maxlength="200">
+                <div class="picker-field year-picker">
+                    <select name="year" aria-label="Exam year">
+                        <option value="">All years</option>
+                        {% for available_year in archive.years %}
+                        <option value="{{ available_year }}"{% if year == available_year %} selected{% endif %}>{{ available_year }}</option>
+                        {% endfor %}
+                        {% if year and year not in archive.years %}<option value="{{ year }}" selected>{{ year }}</option>{% endif %}
+                    </select>
+                </div>
+                <button type="submit">Search</button>
+                {% if search or year %}<a class="clear-search" href="{{ url_for('admin_pyqs' if admin else 'pyqs', **pyq_context) }}">Clear</a>{% endif %}
+            </form>
+        </header>
+
+        {% if not admin %}
+        {% with endpoint='pyqs', branch=pyq_context.get('branch', ''), semester=pyq_context.get('semester', ''), show_pyqs_tab=true %}
+        {% include 'study-material-tabs.html' %}
+        {% endwith %}
+        {% endif %}
+
+        {% for category, message in get_flashed_messages(with_categories=true) %}
+        <p role="status">{{ message }}</p>
+        {% endfor %}
+        {% if admin %}
+        <h2>Upload a PDF</h2>
+        <form class="paper-form" action="{{ url_for('admin_upload_pyq') }}" method="post" enctype="multipart/form-data">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+            <label>Subject code <input name="subject_code" required maxlength="100"></label>
+            <label>Subject name <input name="subject_name" required maxlength="255"></label>
+            <label>Exam year <input name="year" type="number" required min="1900" max="9999"></label>
+            <label>PDF (up to 50 MB) <input name="file_upload" type="file" accept=".pdf,application/pdf" required></label>
+            <button type="submit">Upload PYQ</button>
+        </form>
+        {% endif %}
+        <p class="results-count">{{ '{:,}'.format(total) }} papers found · {{ '{:,}'.format(archive.total) }} in the shared archive</p>
+        <main class="content-grid">
+            {% for paper in papers %}
+            <article class="paper-card">
+                <h2>{{ paper.title }}</h2>
+                <p>Exam year: {{ paper.year }}</p>
+                {% set has_preview = pyq_preview_enabled and paper.can_open_pdf %}
+                {% if paper.open_url %}
+                <div class="bpq-actions paper-actions">
+                    <a href="{{ paper.open_url }}" target="_blank" rel="noopener" class="paper-link">Open PDF ↗</a>
+                    {% if paper.can_download %}
+                    <a href="{{ url_for('download_pyq_pdf', paper_id=paper.id) }}" class="paper-link" aria-label="Download {{ paper.title }}">Download</a>
+                    {% endif %}
+                    {% if has_preview %}
+                        {{ preview_button(url_for('pyq_preview_pdf', paper_id=paper.id), paper.open_url,
+                                          paper.subject_name or paper.title, 'Preview ' ~ paper.title,
+                                          paper.subject_code, paper.year) }}
+                    {% endif %}
+                </div>
+                {% endif %}
+                {% if admin %}
+                <p>{{ paper.original_filename }}</p>
+                <form action="{{ url_for('admin_delete_pyq', paper_id=paper.id) }}" method="post" onsubmit="return confirm('Permanently delete this PYQ?');">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit">Delete PYQ</button>
+                </form>
+                {% endif %}
+            </article>
+            {% else %}
+            <section class="placeholder-card pyq-empty-state" aria-labelledby="pyq-empty-title">
+                <div class="pyq-empty-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                        <path d="M14 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h12a1 1 0 0 1 1 1v6M3 17h8" />
+                        <circle cx="17" cy="16" r="3" />
+                        <path d="m19.2 18.2 2.8 2.8" />
+                    </svg>
+                </div>
+                <h2 id="pyq-empty-title">No papers found</h2>
+                {% if search or year %}
+                <p>Try another subject code or a different exam year.</p>
+                <a class="pyq-empty-reset" href="{{ url_for('admin_pyqs' if admin else 'pyqs', **pyq_context) }}">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                        <path d="M3 11a9 9 0 1 1 2.8 6.5M3 4v7h7" />
+                    </svg>
+                    Clear filters
+                </a>
+                {% elif total %}
+                <p>Browse the archive to find another paper.</p>
+                <a class="pyq-empty-reset" href="{{ url_for('admin_pyqs' if admin else 'pyqs', **pyq_context) }}">Browse papers</a>
+                {% else %}
+                <p>New papers will appear here as the archive grows.</p>
+                {% endif %}
+            </section>
+            {% endfor %}
+        </main>
+        <nav class="pagination" aria-label="Paper pages">
+            {% if page > 1 %}<a href="{{ url_for('admin_pyqs' if admin else 'pyqs', page=page-1, q=search, year=year or '', **pyq_context) }}">Previous</a>{% endif %}
+            <span>Page {{ page }}</span>
+            {% if page * 50 < total %}<a href="{{ url_for('admin_pyqs' if admin else 'pyqs', page=page+1, q=search, year=year or '', **pyq_context) }}">Next</a>{% endif %}
+        </nav>
+    </div>
+
+{% include 'student-activity.html' %}
+</body>
+</html>
